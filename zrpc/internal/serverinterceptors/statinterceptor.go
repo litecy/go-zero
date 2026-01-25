@@ -3,6 +3,7 @@ package serverinterceptors
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"sync"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/zeromicro/go-zero/core/syncx"
 	"github.com/zeromicro/go-zero/core/timex"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/peer"
 )
 
@@ -81,6 +83,25 @@ func logDuration(ctx context.Context, method string, req any, duration time.Dura
 			logger.Slowf("[RPC] slowcall - %s - %s", addr, method)
 		}
 	} else {
+		var metaCtxPref map[string]string = make(map[string]string, 0)
+
+		metaCtx, has := metadata.FromIncomingContext(ctx)
+		if has && len(metaCtx) > 0 {
+			for k, v := range metaCtx {
+				if len(v) == 1 {
+					metaCtxPref[k] = v[0]
+				} else if len(v) > 1 {
+					metaCtxPref[k] = strings.Join(v, ",")
+				}
+			}
+		}
+
+		logger = logger.WithFields(
+			logx.Field("addr", addr),
+			logx.Field("method", method),
+			logx.Field("rpcmeta", metaCtxPref),
+		)
+
 		content, err := json.Marshal(req)
 		if err != nil {
 			logx.WithContext(ctx).Errorf("%s - %s", addr, err.Error())
